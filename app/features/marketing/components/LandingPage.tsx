@@ -346,13 +346,13 @@ export default function BleedLandingPage({
               variants={reveal}
               className='mb-7 font-mono text-[9px] uppercase tracking-[0.28em] text-[#b8d5a7]/70'
             >
-              YOUR MONTH, IN CLEARER FOCUS
+              YOUR SUBSCRIPTIONS, IN CLEARER FOCUS
             </motion.p>
             <motion.h1
               variants={reveal}
               className='max-w-155 text-[clamp(3.25rem,6.1vw,5.7rem)] font-medium leading-[0.99] tracking-[-0.065em] text-[#f1f5ed]'
             >
-              Make room to choose what stays.
+              Track and manage your subscriptions.
             </motion.h1>
             <motion.p
               variants={reveal}
@@ -381,12 +381,12 @@ export default function BleedLandingPage({
               </a>
             </motion.div>
 
-            <motion.p
+            {/* <motion.p
               variants={reveal}
               className='mt-16 hidden font-mono text-[8px] uppercase tracking-[0.25em] text-[#9eb39d]/50 sm:block'
             >
               RECEIPTS · CLARITY · A CHOICE
-            </motion.p>
+            </motion.p> */}
           </motion.div>
 
           <motion.div
