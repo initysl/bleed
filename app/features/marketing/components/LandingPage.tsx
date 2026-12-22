@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { motion, Variants } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import {
-  FiMail,
-  FiZap,
-  FiCheck,
-  FiCopy,
+  FiArrowUpRight,
   FiBell,
+  FiCheck,
+  FiChevronDown,
+  FiCopy,
+  FiMail,
+  FiMenu,
   FiTrendingUp,
+  FiX,
+  FiZap,
 } from 'react-icons/fi';
 
 import { BleedLogo } from '@/app/components/ui/BleedLogo';
@@ -21,626 +25,764 @@ interface LandingPageProps {
   isAuthenticated: boolean;
 }
 
-interface FeatureItem {
-  readonly id: string;
-  readonly icon: React.ReactNode;
-  readonly title: string;
-  readonly description: string;
-  readonly tag: string;
-  // The interface was declared but never applied to FEATURE_LIST, so it drifted
-  // out of step with the data and lint flagged it as unused. Applying it means
-  // the next field added to an entry has to be declared here too.
-  readonly theme: {
-    readonly bg: string;
-    readonly hoverText: string;
-    readonly hoverGlow: string;
-  };
-}
+const INBOX_ADDRESS = 'you@bleed-demo.resend.app';
 
-const FEATURE_LIST: readonly FeatureItem[] = [
-  {
-    id: 'frictionless-logging',
-    icon: <FiMail className='w-5 h-5' />,
-    title: 'Frictionless Logging',
-    description:
-      'Forward any receipt or confirmation email directly to your custom Bleed inbox, or type plain text like "signed up for Spotify premium, $11.99/month".',
-    tag: 'Auto-Extraction',
-    theme: {
-      bg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400',
-      hoverText: 'group-hover:text-emerald-600',
-      hoverGlow: 'hover:shadow-[0_20px_40px_rgba(16,185,129,0.12)]',
-    },
-  },
-  {
-    id: 'real-bleed-dashboard',
-    icon: <FiTrendingUp className='w-5 h-5' />,
-    title: 'Real Bleed Dashboard',
-    description:
-      'View your total monthly and yearly spend with live metrics. Subscriptions are sorted by cost with automatic flags for unused services.',
-    tag: 'Live Analytics',
-    theme: {
-      bg: 'bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400',
-      hoverText: 'group-hover:text-violet-600',
-      hoverGlow: 'hover:shadow-[0_20px_40px_rgba(139,92,246,0.12)]',
-    },
-  },
-  {
-    id: 'proactive-nudges',
-    icon: <FiBell className='w-5 h-5' />,
-    title: 'Proactive Nudges',
-    description:
-      'Get email and push notifications days before your card is charged: &ldquo;Netflix renews in 3 days — $15.49/mo. Cancel or keep?&rdquo;',
-    tag: 'Smart Alerts',
-    theme: {
-      bg: 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400',
-      hoverText: 'group-hover:text-amber-600',
-      hoverGlow: 'hover:shadow-[0_20px_40px_rgba(245,158,11,0.12)]',
-    },
-  },
-  {
-    id: 'zero-effort-cycles',
-    icon: <FiZap className='w-5 h-5' />,
-    title: 'Zero-Effort Cycles',
-    description:
-      'After every renewal, Bleed automatically updates the next billing cycle. Set it once or forward a receipt, and never touch it again.',
-    tag: 'Automated',
-    theme: {
-      bg: 'bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400',
-      hoverText: 'group-hover:text-sky-600',
-      hoverGlow: 'hover:shadow-[0_20px_40px_rgba(14,165,233,0.12)]',
-    },
-  },
-];
-
-const EXAMPLE_INBOX_ADDRESS = 'you@bleed-demo.resend.app';
-
-// --- Animation Variants ---
-const fadeInUp: Variants = {
-  hidden: { opacity: 0, y: 30 },
+const reveal: Variants = {
+  hidden: { opacity: 0, y: 24 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
-const staggerContainer: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.15,
-      delayChildren: 0.1,
-    },
-  },
+const stagger: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.11, delayChildren: 0.05 } },
 };
 
-const scaleIn: Variants = {
-  hidden: { opacity: 0, scale: 0.92 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+const steps = [
+  {
+    number: '01',
+    eyebrow: 'FORWARD',
+    title: 'Use the email you have.',
+    description:
+      'Forward a billing receipt to your private Bleed inbox, or add a subscription with a quick note.',
   },
-};
+  {
+    number: '02',
+    eyebrow: 'ORGANIZE',
+    title: 'Details fall into place.',
+    description:
+      'Bleed identifies the service, amount, currency and renewal date, then keeps everything together.',
+  },
+  {
+    number: '03',
+    eyebrow: 'DECIDE',
+    title: 'Choose what stays.',
+    description:
+      'Get a nudge before the next charge, review the details and decide whether it is worth keeping.',
+  },
+];
+
+const features = [
+  {
+    icon: FiMail,
+    title: 'Automatic logging',
+    description:
+      'Use your existing billing emails. No spreadsheet to maintain.',
+  },
+  {
+    icon: FiTrendingUp,
+    title: 'A clearer money view',
+    description: 'See recurring spend and renewal activity without the noise.',
+  },
+  {
+    icon: FiBell,
+    title: 'Renewal reminders',
+    description: 'Know what is coming up before another charge lands.',
+  },
+  {
+    icon: FiZap,
+    title: 'Less admin',
+    description: 'Your next billing cycle stays up to date as renewals happen.',
+  },
+];
+
+const faqs = [
+  {
+    question: 'How does Bleed track my subscriptions?',
+    answer:
+      'Forward a subscription receipt or billing email to your private Bleed inbox. Bleed extracts the useful billing details and adds them to your overview. You can also enter a subscription manually.',
+  },
+  {
+    question: 'Do I need to connect my bank account?',
+    answer:
+      'No. Bleed is designed around the receipts and confirmation emails you already receive. You stay in control of what you forward.',
+  },
+  {
+    question: 'Can Bleed track different currencies?',
+    answer:
+      'Yes. Subscriptions are shown in their original currencies so that each total remains meaningful.',
+  },
+  {
+    question: 'What happens when an email is unclear?',
+    answer:
+      'It stays in a review queue with the original details available, so you can check it rather than silently losing the information.',
+  },
+];
 
 export default function BleedLandingPage({
   isAuthenticated,
 }: LandingPageProps): React.JSX.Element {
-  const [copiedInbox, setCopiedInbox] = useState<boolean>(false);
+  const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const ctaHref = isAuthenticated ? '/dashboard' : '/login';
-  const ctaLabel = isAuthenticated ? 'Open Dashboard' : 'Get Started';
-  const heroCtaLabel = isAuthenticated ? 'Open Dashboard' : 'Start Tracking';
+  const ctaLabel = isAuthenticated ? 'Open dashboard' : 'Get started';
 
-  // Smooth Scroll Click Handler
-  const handleScrollTo = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    targetId: string,
-  ) => {
-    e.preventDefault();
-    const element = document.getElementById(targetId);
-    if (element) {
-      // Offsets scrolling position slightly to account for fixed header height
-      const headerOffset = 80;
-      const elementPosition = element.getBoundingClientRect().top;
-      const offsetPosition =
-        elementPosition + window.pageYOffset - headerOffset;
+  useEffect(() => {
+    if (!menuOpen) return;
 
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth',
-      });
-    }
-  };
+    const previousOverflow = document.body.style.overflow;
 
-  const handleCopyInbox = async (): Promise<void> => {
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
+  const copyInbox = async () => {
     try {
-      await navigator.clipboard.writeText(EXAMPLE_INBOX_ADDRESS);
-      setCopiedInbox(true);
-      setTimeout(() => setCopiedInbox(false), 2500);
-    } catch (err) {
-      console.error('Failed to copy to clipboard', err);
+      await navigator.clipboard.writeText(INBOX_ADDRESS);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
     }
   };
+
+  const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className='min-h-screen bg-white dark:bg-paper text-zinc-900 dark:text-ink font-sans selection:bg-emerald-100 selection:text-emerald-900 overflow-x-hidden scroll-smooth'>
-      {/* Top Banner Navigation */}
-      <header className='font-mono sticky top-0 z-50 bg-white/90 dark:bg-paper/90 backdrop-blur-md border-b border-zinc-100 dark:border-sage px-6'>
-        <div className='max-w-7xl mx-auto h-20 flex items-center justify-between'>
-          <div className='flex items-center gap-3'>
-            <BleedLogo width={100} fetchPriority='high' />
-          </div>
+    <main className='min-h-screen overflow-hidden bg-[#080e0b] font-sans text-[#edf3e9] selection:bg-[#c8e7ae] selection:text-[#14251b]'>
+      {/* HERO */}
+      <section className='relative isolate border-b border-white/[0.07] bg-[#172a20]'>
+        <div className='pointer-events-none absolute inset-0 -z-10 overflow-hidden'>
+          <div className='absolute -right-40 -top-60 h-168 w-2xl rounded-full bg-[#9ecb8a]/8 blur-3xl' />
+          <div className='absolute left-[38%] top-24 h-80 w-80 rounded-full border border-[#c7e2b7]/8' />
+          <div className='absolute left-[42%] top-16 h-104 w-104 rounded-full border border-[#c7e2b7]/6' />
+        </div>
 
-          <nav className='hidden md:flex items-center gap-8 text-sm font-medium text-zinc-600 dark:text-ink/70'>
-            <a
-              href='#how-it-works'
-              onClick={(e) => handleScrollTo(e, 'how-it-works')}
-              className='hover:text-emerald-800 dark:hover:text-pine transition-colors'
-            >
-              How it Works
+        <header className='relative z-30 mx-auto flex h-19 max-w-330 items-center justify-between px-5 sm:px-8 lg:px-12'>
+          <a
+            href='#'
+            aria-label='Bleed home'
+            className='inline-flex items-center'
+          >
+            <BleedLogo width={96} fetchPriority='high' />
+          </a>
+
+          <nav className='hidden items-center gap-9 text-[12px] font-medium text-[#c0cbbf]/75 md:flex'>
+            <a className='transition hover:text-[#d5edc4]' href='#how-it-works'>
+              How it works
             </a>
-            <a
-              href='#features'
-              onClick={(e) => handleScrollTo(e, 'features')}
-              className='hover:text-emerald-800 dark:hover:text-pine transition-colors'
-            >
+            <a className='transition hover:text-[#d5edc4]' href='#features'>
               Features
             </a>
+            <a className='transition hover:text-[#d5edc4]' href='#faq'>
+              FAQ
+            </a>
           </nav>
-        </div>
-      </header>
 
-      {/* Hero Section */}
-      <section className='font-display relative overflow-hidden '>
-        <div className='max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center'>
-          {/* Hero Content */}
+          <div className='hidden items-center gap-5 md:flex'>
+            {!isAuthenticated && (
+              <a
+                href='/login'
+                className='text-xs font-medium text-[#d1dbce]/80 transition hover:text-white'
+              >
+                Log in
+              </a>
+            )}
+            <a
+              href={ctaHref}
+              className='rounded-full bg-[#d1e9bd] px-5 py-2.5 text-[11px] font-semibold text-[#172a20] transition hover:-translate-y-0.5 hover:bg-[#e0f2d0]'
+            >
+              {ctaLabel} <FiArrowUpRight className='ml-1 inline h-3.5 w-3.5' />
+            </a>
+          </div>
+
+          <button
+            type='button'
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
+            aria-controls='mobile-navigation'
+            onClick={() => setMenuOpen((value) => !value)}
+            className='relative z-50 flex h-11 w-11 items-center justify-center rounded-full
+    border border-sage/40 bg-surface text-ink shadow-sm transition
+    hover:border-pine/50 hover:bg-pine/5
+    dark:border-white/10 dark:bg-white/5 dark:text-paper
+    md:hidden'
+          >
+            <AnimatePresence mode='wait' initial={false}>
+              <motion.span
+                key={menuOpen ? 'close' : 'menu'}
+                initial={{ opacity: 0, rotate: -45, scale: 0.8 }}
+                animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                exit={{ opacity: 0, rotate: 45, scale: 0.8 }}
+                transition={{ duration: 0.15 }}
+              >
+                {menuOpen ? <FiX size={19} /> : <FiMenu size={19} />}
+              </motion.span>
+            </AnimatePresence>
+          </button>
+
+          <AnimatePresence>
+            {menuOpen && (
+              <>
+                <motion.div
+                  key='nav-backdrop'
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={closeMenu}
+                  className='fixed inset-0 z-30 bg-black/20 backdrop-blur-[2px] md:hidden'
+                />
+
+                <motion.div
+                  key='mobile-navigation'
+                  id='mobile-navigation'
+                  initial={{ opacity: 0, y: -12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className='absolute left-4 right-4 top-[calc(100%-0.5rem)] z-40
+          overflow-hidden rounded-3xl border border-sage/30
+          bg-surface p-3 shadow-2xl shadow-black/10
+          dark:border-white/10 dark:bg-[#122019] dark:shadow-black/40
+          md:hidden'
+                >
+                  <div className='px-3 pb-3 pt-2'>
+                    <p className='font-mono text-[9px] uppercase tracking-[0.22em] text-ink/40 dark:text-white/40'>
+                      EXPLORE BLEED
+                    </p>
+                  </div>
+
+                  <nav className='space-y-1'>
+                    {[
+                      ['How it works', '#how-it-works', '01'],
+                      ['Features', '#features', '02'],
+                      ['FAQ', '#faq', '03'],
+                    ].map(([label, href, number]) => (
+                      <a
+                        key={href}
+                        href={href}
+                        onClick={closeMenu}
+                        className='group flex items-center justify-between rounded-2xl
+                px-4 py-3.5 text-sm font-medium text-ink/80
+                transition hover:bg-pine/5 hover:text-pine
+                dark:text-[#d8e3d4] dark:hover:bg-white/5
+                dark:hover:text-[#d1e9bd]'
+                      >
+                        {label}
+                        <span className='font-mono text-[9px] text-ink/30 dark:text-white/30'>
+                          {number}
+                        </span>
+                      </a>
+                    ))}
+                  </nav>
+
+                  <div className='my-3 border-t border-sage/20 dark:border-white/10' />
+
+                  <div className='grid grid-cols-2 gap-2'>
+                    {!isAuthenticated && (
+                      <a
+                        href='/login'
+                        onClick={closeMenu}
+                        className='flex items-center justify-center rounded-full
+                border border-sage/40 px-4 py-3 text-xs font-semibold
+                text-ink transition hover:bg-pine/5
+                dark:border-white/10 dark:text-white'
+                      >
+                        Log in
+                      </a>
+                    )}
+
+                    <a
+                      href={ctaHref}
+                      onClick={closeMenu}
+                      className={`flex items-center justify-center gap-2 rounded-full
+              bg-pine px-4 py-3 text-xs font-semibold text-paper
+              transition hover:bg-pine/90 ${
+                isAuthenticated ? 'col-span-2' : ''
+              }`}
+                    >
+                      {ctaLabel}
+                      <FiArrowUpRight />
+                    </a>
+                  </div>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+
+          {menuOpen && (
+            <div className='absolute left-4 right-4 top-16.5 rounded-2xl border border-white/10 bg-[#102017] p-4 shadow-2xl md:hidden'>
+              {[
+                ['How it works', '#how-it-works'],
+                ['Features', '#features'],
+                ['FAQ', '#faq'],
+              ].map(([label, href]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={closeMenu}
+                  className='block rounded-xl px-3 py-3 text-sm text-[#d8e3d4] hover:bg-white/5'
+                >
+                  {label}
+                </a>
+              ))}
+              <a
+                href={ctaHref}
+                onClick={closeMenu}
+                className='mt-2 block rounded-full bg-[#d1e9bd] px-4 py-3 text-center text-sm font-semibold text-[#172a20]'
+              >
+                {ctaLabel}
+              </a>
+            </div>
+          )}
+        </header>
+
+        <div className='mx-auto grid max-w-330 items-center gap-12 px-5 pb-20 pt-12 sm:px-8 sm:pb-24 sm:pt-16 lg:grid-cols-[0.95fr_1.05fr] lg:gap-8 lg:px-12 lg:pb-28 lg:pt-14'>
           <motion.div
             initial='hidden'
             animate='visible'
-            variants={staggerContainer}
-            className='lg:col-span-7 space-y-8'
+            variants={stagger}
+            className='relative z-10 max-w-152.5'
           >
-            <motion.h1
-              variants={fadeInUp}
-              className='text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-zinc-900 dark:text-ink leading-[1.12]'
-            >
-              Stop recurring charges from draining your money.
-            </motion.h1>
-
             <motion.p
-              variants={fadeInUp}
-              className='text-lg sm:text-xl text-zinc-600 dark:text-ink/70 max-w-2xl font-normal leading-relaxed'
+              variants={reveal}
+              className='mb-7 font-mono text-[9px] uppercase tracking-[0.28em] text-[#b8d5a7]/70'
             >
-              No manual data entry. Forward receipts or type plain text - Bleed
-              automatically extracts costs, tracks your real monthly spend, and
-              nudges you right before you get charged.
+              YOUR MONTH, IN CLEARER FOCUS
+            </motion.p>
+            <motion.h1
+              variants={reveal}
+              className='max-w-155 text-[clamp(3.25rem,6.1vw,5.7rem)] font-medium leading-[0.99] tracking-[-0.065em] text-[#f1f5ed]'
+            >
+              Make room to choose what stays.
+            </motion.h1>
+            <motion.p
+              variants={reveal}
+              className='mt-7 max-w-107.5 text-[15px] leading-7 text-[#c0cec0]/75 sm:text-base'
+            >
+              Know what&apos;s renewing and what it costs, before it takes
+              another bite from your month.
             </motion.p>
 
-            {/* Live Interactive Forwarding Card Preview */}
             <motion.div
-              variants={fadeInUp}
-              className='p-4 sm:p-5 rounded-2xl bg-zinc-50 dark:bg-surface border border-zinc-200/80 dark:border-sage/80 max-w-xl space-y-3 shadow-sm'
+              variants={reveal}
+              className='mt-8 flex flex-wrap items-center gap-5'
             >
-              <div className='flex items-center justify-between text-xs font-semibold text-zinc-500 dark:text-ink/60 uppercase tracking-wide'>
-                <span>Example Forwarding Address</span>
-                <span>Frictionless Sync</span>
-              </div>
-              <div className='flex items-center justify-between gap-3 bg-white dark:bg-paper px-4 py-3 rounded-xl border border-zinc-200 dark:border-sage shadow-xs'>
-                <code className='text-sm font-mono text-zinc-800 dark:text-ink truncate'>
-                  {EXAMPLE_INBOX_ADDRESS}
-                </code>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleCopyInbox}
-                  type='button'
-                  className='px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-800 dark:bg-pine text-white dark:text-paper hover:bg-emerald-900 dark:hover:bg-pine/90 transition-colors flex items-center gap-1.5 shrink-0'
-                >
-                  {copiedInbox ? (
-                    <>
-                      <FiCheck className='w-3.5 h-3.5' /> Copied!
-                    </>
-                  ) : (
-                    <>
-                      <FiCopy className='w-3.5 h-3.5' /> Copy
-                    </>
-                  )}
-                </motion.button>
-              </div>
-              <p className='text-xs text-zinc-500 dark:text-ink/60'>
-                Every real account gets its own private version of this address
-                - forward a receipt to it, and Bleed reads it automatically.
-              </p>
+              <a
+                href={ctaHref}
+                className='group inline-flex items-center gap-3 rounded-full bg-[#d1e9bd] px-6 py-3.5 text-[11px] font-semibold text-[#172a20] transition hover:-translate-y-0.5 hover:bg-[#e2f1d4]'
+              >
+                {isAuthenticated ? 'Open dashboard' : 'Start tracking'}
+                <FiArrowUpRight className='h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5' />
+              </a>
+              <a
+                href='#how-it-works'
+                className='text-[11px] font-medium text-[#d1dbce]/75 transition hover:text-white'
+              >
+                Take the tour
+              </a>
             </motion.div>
 
-            <motion.div
-              variants={fadeInUp}
-              className='flex flex-wrap gap-4 pt-2'
+            <motion.p
+              variants={reveal}
+              className='mt-16 hidden font-mono text-[8px] uppercase tracking-[0.25em] text-[#9eb39d]/50 sm:block'
             >
-              <motion.a
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                href={ctaHref}
-                className='px-7 py-3.5 rounded-xl font-semibold bg-emerald-800 dark:bg-pine text-white dark:text-paper hover:bg-emerald-900 dark:hover:bg-pine/90 transition-all shadow-md hover:shadow-lg flex items-center gap-2'
-              >
-                {heroCtaLabel}
-              </motion.a>
-              <motion.a
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                href='#how-it-works'
-                onClick={(e) => handleScrollTo(e, 'how-it-works')}
-                className='px-7 py-3.5 rounded-xl font-semibold bg-zinc-100 dark:bg-sage/60 text-zinc-800 dark:text-ink hover:bg-zinc-200 dark:hover:bg-sage transition-colors'
-              >
-                See How It Works
-              </motion.a>
-            </motion.div>
+              RECEIPTS · CLARITY · A CHOICE
+            </motion.p>
           </motion.div>
 
-          {/* Hero App Mockup Stack */}
           <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className='lg:col-span-5 relative flex justify-center items-center'
+            initial={{ opacity: 0, y: 28, rotate: 2 }}
+            animate={{ opacity: 1, y: 0, rotate: 0 }}
+            transition={{ duration: 0.9, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className='relative mx-auto w-full max-w-140 lg:mr-0'
           >
-            <div className='relative w-full max-w-85 sm:max-w-95 aspect-9/18'>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.85, rotate: -6 }}
-                animate={{ opacity: 1, scale: 0.9, rotate: -3 }}
-                transition={{
-                  duration: 0.9,
-                  delay: 0.5,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className='absolute -top-6 -left-12 sm:-left-20 w-[130%] h-[80%] overflow-hidden hidden sm:block '
-              >
+            <div className='absolute -inset-5 rounded-[3rem] blur-2xl' />
+            <div className='absolute -left-5 top-[28%] h-2 w-2 rounded-full bg-[#c9e6b5]' />
+            <div className='absolute -right-1 top-[19%] h-2 w-2' />
+            <div className='relative mx-auto w-[min(78%,360px)] rotate-[5deg] rounded-[2.6rem] p-2 sm:w-[min(45%,380px)]'>
+              <div className='overflow-hidden rounded-[2.1rem]'>
                 <Image
                   src={heroPhone}
-                  alt='Bleed Mobile App Interface'
-                  fill
-                  sizes='(max-width: 768px) 100vw, 50vw'
-                  className='object-cover object-top'
-                />
-              </motion.div>
-
-              {/* Main Mobile Screen Display */}
-              <div className='relative z-10 w-full h-full rounded-[40px] overflow-hidden'>
-                <Image
-                  src={heroPhone}
-                  alt='Bleed Mobile App Interface'
-                  fill
-                  sizes='(max-width: 768px) 100vw, 380px'
+                  alt='Bleed subscription overview on a mobile phone'
                   priority
-                  className='object-cover'
+                  className='h-auto w-full'
+                  sizes='(max-width: 768px) 75vw, 380px'
                 />
               </div>
-
-              {/* Floating Live Alert Card Badge */}
-              <motion.div
-                initial={{ opacity: 0, y: 30, scale: 0.9 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  duration: 0.6,
-                  delay: 0.8,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className='absolute -bottom-6 -left-6 z-20 bg-white dark:bg-surface p-4 rounded-2xl border border-zinc-200 dark:border-sage shadow-xl max-w-65 space-y-2'
-              >
-                <div className='flex items-center gap-2 text-emerald-800 dark:text-pine text-xs font-bold uppercase tracking-wider'>
-                  <FiBell className='w-4 h-4' aria-hidden='true' /> Proactive
-                  Nudge
-                </div>
-                <p className='text-xs text-zinc-700 dark:text-ink/80 font-medium leading-snug'>
-                  &ldquo;Netflix renews in 3 days — $15.49/mo. Cancel or
-                  keep?&rdquo;
-                </p>
-              </motion.div>
             </div>
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.85, duration: 0.5 }}
+              className='absolute -bottom-5 left-0 z-10 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#e1edda] px-4 py-3 text-[#1b3023] shadow-2xl sm:-left-2 sm:bottom-5'
+            >
+              <span className='flex h-8 w-8 items-center justify-center rounded-full bg-[#b8d7a8]'>
+                <FiBell className='h-4 w-4' />
+              </span>
+              <span>
+                <span className='block text-[10px] font-semibold'>
+                  A heads-up, not a surprise.
+                </span>
+                <span className='mt-0.5 block text-[9px] text-[#49604b]'>
+                  Your next renewal is in 2 days.
+                </span>
+              </span>
+            </motion.div>
           </motion.div>
         </div>
       </section>
 
-      {/* Real Spend Highlight Strip */}
+      {/* HOW IT WORKS */}
       <section
         id='how-it-works'
-        className='py-20 bg-zinc-50/50 dark:bg-surface/50 border-b border-zinc-100 dark:border-sage scroll-mt-20'
+        className='scroll-mt-20 bg-[#080e0b] px-5 py-24 sm:px-8 lg:px-12 lg:py-28'
       >
-        <div className='max-w-7xl mx-auto px-6'>
+        <div className='mx-auto max-w-305'>
           <motion.div
             initial='hidden'
             whileInView='visible'
-            viewport={{ once: true, margin: '-60px' }}
-            variants={fadeInUp}
-            className='text-center max-w-3xl mx-auto space-y-4 mb-16'
+            viewport={{ once: true, amount: 0.3 }}
+            variants={stagger}
+            className='mx-auto mb-12 max-w-2xl text-center'
           >
-            <h2 className='font-mini text-xs font-bold text-emerald-800 dark:text-pine uppercase tracking-widest'>
-              How Bleed Operates
-            </h2>
-            <h3 className='font-display text-3xl sm:text-4xl font-extrabold text-zinc-900 dark:text-ink tracking-tight'>
-              Turn &ldquo;forgot I was paying for this&rdquo; into timely
-              decisions.
-            </h3>
-            <p className='font-display text-zinc-600 dark:text-ink/70 text-base sm:text-lg'>
-              Designed from the ground up to eliminate repetitive management and
-              protect your monthly cash flow.
-            </p>
+            <motion.p
+              variants={reveal}
+              className='mb-4 font-mono text-[9px] uppercase tracking-[0.25em] text-[#9ebd91]'
+            >
+              A SIMPLE ROUTINE, REPEATED FOR YOU
+            </motion.p>
+            <motion.h2
+              variants={reveal}
+              className='text-3xl font-medium tracking-[-0.045em] text-[#eef3eb] sm:text-4xl'
+            >
+              Your inbox already has the details.
+            </motion.h2>
+            <motion.p
+              variants={reveal}
+              className='mx-auto mt-4 max-w-lg text-sm leading-6 text-[#9aa99b]'
+            >
+              Forward a billing email, then let Bleed keep the next cycle in
+              view.
+            </motion.p>
           </motion.div>
 
           <motion.div
             initial='hidden'
             whileInView='visible'
-            viewport={{ once: true, margin: '-60px' }}
-            variants={staggerContainer}
-            className='grid grid-cols-1 md:grid-cols-3 gap-6'
+            viewport={{ once: true, amount: 0.15 }}
+            variants={stagger}
+            className='grid gap-4 md:grid-cols-3'
           >
-            {[
-              {
-                step: '01',
-                tag: 'Input Layer',
-                title: 'Forward or Type',
-                text: 'Send any subscription receipt or invoice to your dedicated address, or type plain text directly into the quick logger.',
-              },
-              {
-                step: '02',
-                tag: 'Automation',
-                title: 'Auto-Extract & Dashboard',
-                text: 'Bleed reads price, recurring billing cycles, and next renewal dates automatically. Animated counters reveal your real monthly spend.',
-              },
-              {
-                step: '03',
-                tag: 'Notification',
-                title: 'Get Nudged Before Charge',
-                text: 'Receive proactive reminders via email and push notification days before renewal so you can cancel unused services effortlessly.',
-              },
-            ].map((item, idx) => (
-              <motion.div
-                key={idx}
-                variants={fadeInUp}
+            {steps.map((step) => (
+              <motion.article
+                key={step.number}
+                variants={reveal}
                 whileHover={{ y: -4 }}
-                transition={{ duration: 0.25 }}
-                className='group bg-white dark:bg-surface p-7 rounded-2xl border border-slate-100 dark:border-sage shadow-[0_10px_30px_rgba(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgba(37,99,235,0.08)] hover:border-slate-200/80 dark:hover:border-ink/20 transition-all flex flex-col justify-between'
+                className='min-h-47.5 rounded-2xl border border-white/9 bg-[#111a14] p-6 transition-colors hover:border-[#b7d6a5]/25 hover:bg-[#142018] sm:p-7'
               >
-                <div className='space-y-4'>
-                  {/* Header: Step Icon + Stacked Header */}
-                  <div className='flex items-start gap-4'>
-                    <div className='font-mini w-12 h-12 rounded-full bg-pine text-white dark:text-paper font-bold text-sm flex items-center justify-center shrink-0 shadow-sm'>
-                      {item.step}
-                    </div>
-
-                    <div className='space-y-0.5 pt-0.5'>
-                      <h4 className='font-display text-lg font-bold text-slate-900 dark:text-ink leading-snug'>
-                        {item.title}
-                      </h4>
-                      <p className='font-display text-xs font-medium text-slate-400 dark:text-ink/50 tracking-wide'>
-                        {item.tag}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <p className='text-slate-500 dark:text-ink/60 text-sm leading-relaxed pt-1'>
-                    {item.text}
-                  </p>
-                </div>
-              </motion.div>
+                <p className='font-mono text-[9px] tracking-[0.18em] text-[#9fbd91]'>
+                  {step.number} / {step.eyebrow}
+                </p>
+                <h3 className='mt-7 text-lg font-medium tracking-tight-[#edf2e9]'>
+                  {step.title}
+                </h3>
+                <p className='mt-2 max-w-75 text-xs leading-5 text-[#9aa89b]'>
+                  {step.description}
+                </p>
+              </motion.article>
             ))}
           </motion.div>
         </div>
       </section>
 
-      {/* Feature Section with Live Screenshots */}
+      {/* PRODUCT / DASHBOARD */}
       <section
         id='features'
-        className='py-24 bg-white dark:bg-paper border-b border-zinc-100 dark:border-sage scroll-mt-20'
+        className='scroll-mt-20 px-4 pb-8 sm:px-8 lg:px-12'
       >
-        <div className='max-w-7xl mx-auto px-6 space-y-28'>
-          {/* Feature 1: Frictionless Modal Form */}
-          <motion.div
-            initial='hidden'
-            whileInView='visible'
-            viewport={{ once: true, margin: '-80px' }}
-            variants={staggerContainer}
-            className='grid grid-cols-1 lg:grid-cols-12 gap-12 items-center'
-          >
-            <motion.div variants={fadeInUp} className='lg:col-span-6 space-y-6'>
-              <span className='font-mini px-3 py-1 rounded-md bg-emerald-50 dark:bg-pine/10 text-emerald-800 dark:text-pine text-xs font-semibold uppercase tracking-wider'>
-                Zero Friction
-              </span>
-              <h3 className='font-display text-3xl sm:text-4xl font-extrabold text-zinc-900 dark:text-ink tracking-tight'>
-                No endless form fields or tedious typing.
-              </h3>
-              <p className='font-display text-zinc-600 dark:text-ink/70 text-base sm:text-lg leading-relaxed'>
-                Whether adding manually or through email parsing, Bleed
-                configures exact renewal dates, reminder schedules, and
-                notification preference toggles in seconds.
+        <div className='mx-auto max-w-330 rounded-4xl border border-white/8 bg-[#111a14] px-5 py-12 sm:px-9 sm:py-16 lg:px-12 lg:py-20'>
+          <div className='mb-9 flex flex-col justify-between gap-5 md:flex-row md:items-end'>
+            <div>
+              <p className='mb-4 font-mono text-[9px] uppercase tracking-[0.25em] text-[#9fbd91]'>
+                A CLEAR VIEW OF RECURRING SPEND
               </p>
-
-              <ul className='font-mini space-y-3 pt-2 text-zinc-700 dark:text-ink/80 font-medium'>
-                {[
-                  'Automatic detection of billing currencies and cycles',
-                  'Customizable reminder lead times (e.g., 3 days prior)',
-                  'Dual channel alerts: Email + Mobile Push',
-                ].map((text, i) => (
-                  <motion.li
-                    key={i}
-                    variants={fadeInUp}
-                    className='flex items-center gap-3'
-                  >
-                    <FiCheck className='w-5 h-5 text-emerald-700 dark:text-pine shrink-0' />
-                    {text}
-                  </motion.li>
-                ))}
-              </ul>
-            </motion.div>
-
-            <motion.div
-              variants={scaleIn}
-              className='lg:col-span-6 flex justify-center'
-            >
-              <div className='relative w-full max-w-[320px] aspect-9/18 overflow-hidden'>
-                <Image
-                  src={addModalPhone}
-                  alt='Bleed Add Subscription Modal Interface'
-                  fill
-                  sizes='(max-width: 768px) 100vw, 320px'
-                  className='object-cover '
-                />
-              </div>
-            </motion.div>
-          </motion.div>
-
-          {/* Feature 2: Full Web Dashboard Showcase */}
-          <motion.div
-            initial='hidden'
-            whileInView='visible'
-            viewport={{ once: true, margin: '-80px' }}
-            variants={staggerContainer}
-            className='grid grid-cols-1 lg:grid-cols-12 gap-12 items-center'
-          >
-            <motion.div
-              variants={fadeInUp}
-              className='lg:col-span-6 lg:order-2 space-y-6'
-            >
-              <span className='font-mini px-3 py-1 rounded-md bg-emerald-50 dark:bg-pine/10 text-emerald-800 dark:text-pine text-xs font-semibold uppercase tracking-wider'>
-                Complete Visibility
-              </span>
-              <h3 className='font-display text-3xl sm:text-4xl font-extrabold text-zinc-900 dark:text-ink tracking-tight'>
-                Understand your true monthly and annual expenditure.
-              </h3>
-              <p className='font-display text-zinc-600 dark:text-ink/70 text-base sm:text-lg leading-relaxed'>
-                Get a single, clean overview of upcoming bills, total monthly
-                bleed, and active recurring services. Know exactly what you pay
-                for and when.
+              <h2 className='max-w-xl text-3xl font-medium tracking-[-0.045em] text-[#edf2e9] sm:text-4xl'>
+                Totals that stay honest.
+              </h2>
+              <p className='mt-3 max-w-lg text-sm leading-6 text-[#9aa99b]'>
+                Each currency gets its own view, so the sum stays meaningful.
               </p>
-            </motion.div>
-
-            <motion.div variants={scaleIn} className='lg:col-span-6 lg:order-1'>
-              <div className='relative w-full aspect-16/8 rounded-2xl overflow-hidden shadow-2xl bg-zinc-50 dark:bg-surface'>
-                <Image
-                  src={fullDashboard}
-                  alt='Bleed Web Dashboard View'
-                  fill
-                  className='object-cover'
-                />
-              </div>
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Grid Features Listing */}
-      <section className='py-24 bg-slate-50/50 dark:bg-surface/50'>
-        <div className='max-w-7xl mx-auto px-6'>
-          <motion.div
-            initial='hidden'
-            whileInView='visible'
-            viewport={{ once: true, margin: '-60px' }}
-            variants={staggerContainer}
-            className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-[minmax(220px,auto)]'
-          >
-            {FEATURE_LIST.map((feature, idx) => {
-              // Assign specific Bento grid classes based on index
-              const bentoSpanClass =
-                idx === 0
-                  ? 'lg:col-span-2' // Card 1: Wide horizontal feature
-                  : idx === 1
-                    ? 'lg:row-span-1' // Card 2: Tall vertical feature
-                    : 'lg:col-span-1'; // Cards 3 & 4: Standard bento blocks
-
-              return (
-                <motion.div
-                  key={feature.id}
-                  variants={fadeInUp}
-                  whileHover={{ y: -4 }}
-                  transition={{ duration: 0.25 }}
-                  className={`group relative bg-white dark:bg-surface p-7 rounded-2xl border border-slate-100 dark:border-sage shadow-[0_10px_30px_rgba(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgba(37,99,235,0.08)] hover:border-slate-200/80 dark:hover:border-ink/20 transition-all flex flex-col justify-between ${bentoSpanClass}`}
-                >
-                  {/* Top Content Area */}
-                  <div className='space-y-4'>
-                    <div className='flex items-start gap-4'>
-                      {/* Unique Colored Icon Container */}
-                      <div
-                        className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform ${feature.theme.bg}`}
-                      >
-                        {feature.icon}
-                      </div>
-
-                      {/* Stacked Title & Category/Tag */}
-                      <div className='space-y-0.5 pt-0.5'>
-                        <h4 className='font-display text-lg font-bold text-slate-900 dark:text-ink leading-snug group-hover:text-emerald-600 dark:group-hover:text-pine transition-colors'>
-                          {feature.title}
-                        </h4>
-                        <p className='font-mini text-xs font-medium text-slate-400 dark:text-ink/50 tracking-wide uppercase'>
-                          {feature.tag}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Description */}
-                    <p className='font-display text-slate-500 dark:text-ink/60 text-sm leading-relaxed pt-1 max-w-2xl'>
-                      {feature.description}
-                    </p>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Call to Action Footer Section */}
-      <section className='py-24 bg-zinc-900 dark:bg-surface text-white dark:text-ink relative overflow-hidden'>
-        <motion.div
-          initial='hidden'
-          whileInView='visible'
-          viewport={{ once: true, margin: '-60px' }}
-          variants={staggerContainer}
-          className='max-w-5xl mx-auto px-6 text-center space-y-8 relative z-10'
-        >
-          <motion.h2
-            variants={fadeInUp}
-            className='font-display text-3xl sm:text-5xl font-extrabold tracking-tight'
-          >
-            Ready to stop the subscription bleed?
-          </motion.h2>
-          <motion.p
-            variants={fadeInUp}
-            className='font-mono text-zinc-400 dark:text-ink/60 text-lg max-w-2xl mx-auto'
-          >
-            Forward your first receipt and see your real monthly spend in under
-            a minute.
-          </motion.p>
-          <motion.div
-            variants={fadeInUp}
-            className='flex flex-wrap gap-4 justify-center pt-4'
-          >
-            <motion.a
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              href={ctaHref}
-              className='font-mono px-8 py-4 rounded-xl font-semibold bg-emerald-700 dark:bg-pine text-white dark:text-paper hover:bg-emerald-800 dark:hover:bg-pine/90 transition-all shadow-lg flex items-center gap-2'
-            >
-              {ctaLabel}
-            </motion.a>
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* Footer Navigation */}
-      <footer className='font-mono py-12 bg-white dark:bg-paper border-t border-zinc-100 dark:border-sage text-sm text-zinc-500 dark:text-ink/60'>
-        <div className='max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6'>
-          <div className='flex items-center gap-3'>
-            <BleedLogo width={100} className='grayscale opacity-80' />
+            </div>
+            <span className='w-fit rounded-full border border-white/10 px-3 py-2 font-mono text-[8px] uppercase tracking-[0.16em] text-[#9eae9e]'>
+              BLEED / OVERVIEW
+            </span>
           </div>
 
-          <p className='text-xs'>
-            © {new Date().getFullYear()} Bleed. All rights reserved.
-          </p>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.7 }}
+            className='overflow-hidden rounded-2xl border border-white/10 bg-[#0b120e] p-2 sm:p-3'
+          >
+            <Image
+              src={fullDashboard}
+              alt='Bleed dashboard showing recurring subscription spending'
+              className='h-auto w-full rounded-xl'
+              sizes='(max-width: 768px) 100vw, 1200px'
+            />
+          </motion.div>
+
+          <div className='mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+            {features.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <article
+                  key={feature.title}
+                  className='rounded-xl border border-white/[0.07] bg-[#17221a] p-4'
+                >
+                  <span className='mb-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#cce4bd]/10 text-[#c5e2b4]'>
+                    <Icon className='h-4 w-4' />
+                  </span>
+                  <h3 className='text-xs font-semibold text-[#e8efe4]'>
+                    {feature.title}
+                  </h3>
+                  <p className='mt-1.5 text-[10px] leading-5 text-[#9aa99b]'>
+                    {feature.description}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className='mt-6 flex flex-col gap-3 border-t border-white/8 pt-5 sm:flex-row sm:items-center sm:justify-between'>
+            <p className='text-xs text-[#a8b5a7]'>
+              Unclear receipt? It waits in your review queue, with the original
+              details attached.
+            </p>
+            <span className='font-mono text-[8px] uppercase tracking-[0.15em] text-[#91ad83]'>
+              REVIEW · CONFIRM · DISMISS
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* QUICK ADD FEATURE */}
+      <section className='px-5 py-24 sm:px-8 lg:px-12 lg:py-32'>
+        <div className='mx-auto grid max-w-280 items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20'>
+          <motion.div
+            initial='hidden'
+            whileInView='visible'
+            viewport={{ once: true, amount: 0.25 }}
+            variants={stagger}
+          >
+            <motion.p
+              variants={reveal}
+              className='mb-4 font-mono text-[9px] uppercase tracking-[0.25em] text-[#9fbd91]'
+            >
+              BUILT AROUND YOUR REAL LIFE
+            </motion.p>
+            <motion.h2
+              variants={reveal}
+              className='max-w-lg text-3xl font-medium leading-[1.1] tracking-[-0.045em] text-[#edf2e9] sm:text-4xl'
+            >
+              A quick note is enough to get started.
+            </motion.h2>
+            <motion.p
+              variants={reveal}
+              className='mt-5 max-w-md text-sm leading-7 text-[#9aa99b]'
+            >
+              No endless forms. Forward a receipt or type what you know. Bleed
+              helps turn those small fragments into a useful picture of your
+              recurring costs.
+            </motion.p>
+            <motion.ul variants={stagger} className='mt-7 space-y-3'>
+              {[
+                'Recognizes billing amounts and currencies',
+                'Keeps renewal dates and billing cycles together',
+                'Leaves unclear details ready for your review',
+              ].map((item) => (
+                <motion.li
+                  variants={reveal}
+                  key={item}
+                  className='flex items-center gap-3 text-xs text-[#d2ddcf]'
+                >
+                  <span className='flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#cce4bd]/10 text-[#c5e2b4]'>
+                    <FiCheck className='h-3 w-3' />
+                  </span>
+                  {item}
+                </motion.li>
+              ))}
+            </motion.ul>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.7 }}
+            className='relative mx-auto w-full max-w-140'
+          >
+            <div className='absolute -inset-8 rounded-full bg-[#a9ce91]/[0.07] blur-3xl' />
+
+            <div className='relative mx-auto w-[min(78%,360px)]  rounded-[2.6rem] p-2 sm:w-[min(45%,380px)]'>
+              <div className='overflow-hidden rounded-[2.1rem]'>
+                <Image
+                  src={addModalPhone}
+                  alt='Bleed quick add subscription screen'
+                  className='h-auto w-full'
+                  sizes='(max-width: 768px) 75vw, 380px'
+                />
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* INBOX */}
+      <section className='px-5 pb-24 sm:px-8 lg:px-12'>
+        <div className='mx-auto max-w-280 overflow-hidden rounded-[1.75rem] border border-[#d7e7ce]/10 bg-[#172a20] p-6 sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:p-12'>
+          <div className='max-w-xl'>
+            <p className='mb-3 font-mono text-[9px] uppercase tracking-[0.22em] text-[#b8d5a7]/70'>
+              YOUR PRIVATE BLEED INBOX
+            </p>
+            <h2 className='text-2xl font-medium tracking-[-0.04em] text-[#f0f5ec] sm:text-3xl'>
+              Your receipts. One calmer place.
+            </h2>
+            <p className='mt-3 text-xs leading-6 text-[#b3c2b1]'>
+              Every account gets its own private forwarding address. Send a
+              receipt there and keep the next renewal in view.
+            </p>
+          </div>
+          <div className='mt-7 w-full max-w-md rounded-2xl border border-white/10 bg-[#0d1911]/70 p-3 lg:mt-0'>
+            <p className='px-2 pb-2 font-mono text-[8px] uppercase tracking-[0.16em] text-[#8fa68c]'>
+              EXAMPLE FORWARDING ADDRESS
+            </p>
+            <div className='flex items-center justify-between gap-3 rounded-xl bg-[#e4eddf] px-3 py-3 text-[#1b3023] sm:px-4'>
+              <code className='truncate text-[11px] sm:text-xs'>
+                {INBOX_ADDRESS}
+              </code>
+              <button
+                type='button'
+                onClick={copyInbox}
+                className='inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1e3b2a] px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-[#2c5138]'
+              >
+                {copied ? (
+                  <FiCheck className='h-3.5 w-3.5' />
+                ) : (
+                  <FiCopy className='h-3.5 w-3.5' />
+                )}
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className='px-2 pt-2 text-[9px] leading-4 text-[#9eaf9d]'>
+              Demo address shown. Your account has its own private address.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section
+        id='faq'
+        className='scroll-mt-20 border-t border-white/[0.07] bg-[#0b120e] px-5 py-24 sm:px-8 lg:px-12'
+      >
+        <div className='mx-auto grid max-w-280 gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20'>
+          <div>
+            <p className='mb-4 font-mono text-[9px] uppercase tracking-[0.25em] text-[#9fbd91]'>
+              GOOD TO KNOW
+            </p>
+            <h2 className='text-3xl font-medium tracking-[-0.045em] text-[#edf2e9] sm:text-4xl'>
+              A few things you might be wondering.
+            </h2>
+            <p className='mt-4 max-w-sm text-sm leading-6 text-[#9aa99b]'>
+              A little more clarity before you hand over your inbox routine.
+            </p>
+          </div>
+          <div className='border-t border-white/10'>
+            {faqs.map((faq, index) => (
+              <div key={faq.question} className='border-b border-white/10'>
+                <button
+                  type='button'
+                  aria-expanded={openFaq === index}
+                  onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                  className='flex w-full items-center justify-between gap-5 py-5 text-left'
+                >
+                  <span className='text-sm font-medium text-[#e5ede1]'>
+                    {faq.question}
+                  </span>
+                  <FiChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#a8c69a] transition-transform ${openFaq === index ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {openFaq === index && (
+                  <p className='max-w-2xl pb-5 pr-8 text-xs leading-6 text-[#9aa99b]'>
+                    {faq.answer}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FINAL CTA */}
+      <section className='px-4 py-8 sm:px-8 lg:px-12'>
+        <div className='relative mx-auto max-w-330 overflow-hidden rounded-[1.8rem] bg-[#c9e4b8] px-6 py-16 text-center text-[#172a20] sm:px-10 sm:py-20'>
+          <div className='pointer-events-none absolute -right-20 -top-36 h-104 w-104 rounded-full border border-[#294c32]/10' />
+          <div className='pointer-events-none absolute -right-8 -top-24 h-88 w-88 rounded-full bg-[#a9cd96]/30' />
+          <div className='relative mx-auto max-w-2xl'>
+            <p className='mb-4 font-mono text-[9px] uppercase tracking-[0.24em] text-[#456348]'>
+              LET THE NEXT CHARGE BE YOUR DECISION
+            </p>
+            <h2 className='text-3xl font-medium tracking-tighter sm:text-5xl'>
+              Start with the receipts you already have.
+            </h2>
+            <p className='mx-auto mt-4 max-w-md text-xs leading-6 text-[#456348]'>
+              Get your personal inbox and let Bleed take it from there.
+            </p>
+            <a
+              href={ctaHref}
+              className='mt-7 inline-flex items-center gap-2 rounded-full bg-[#172a20] px-6 py-3.5 text-[11px] font-semibold text-[#eff6e9] transition hover:-translate-y-0.5 hover:bg-[#254431]'
+            >
+              {ctaLabel} <FiArrowUpRight className='h-4 w-4' />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className='mx-auto max-w-330 px-5 pb-8 pt-12 sm:px-8 lg:px-12'>
+        <div className='flex flex-col gap-7 border-b border-white/8 pb-7 sm:flex-row sm:items-center sm:justify-between'>
+          <a
+            href='#'
+            aria-label='Bleed home'
+            className='inline-flex w-fit items-center opacity-90'
+          >
+            <BleedLogo width={88} />
+          </a>
+          <nav className='flex flex-wrap gap-x-7 gap-y-3 text-[10px] text-[#9aa99b]'>
+            <a href='#how-it-works' className='transition hover:text-white'>
+              How it works
+            </a>
+            <a href='#features' className='transition hover:text-white'>
+              Features
+            </a>
+            <a href='#faq' className='transition hover:text-white'>
+              FAQ
+            </a>
+            <a href='/privacy' className='transition hover:text-white'>
+              Privacy
+            </a>
+            <a href='/terms' className='transition hover:text-white'>
+              Terms
+            </a>
+          </nav>
+        </div>
+        <div className='flex flex-col gap-2 pt-5 text-[9px] text-[#718174] sm:flex-row sm:items-center sm:justify-between'>
+          <p>© {new Date().getFullYear()} Bleed. All rights reserved.</p>
+          <p>Less subscription noise. More room to choose.</p>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }
