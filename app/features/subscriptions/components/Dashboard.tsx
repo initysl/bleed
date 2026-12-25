@@ -4,7 +4,14 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { BleedLogo } from '@/app/components/ui/BleedLogo';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
-import { FiLogOut, FiPlus, FiSettings, FiMenu, FiX } from 'react-icons/fi';
+import {
+  FiLogOut,
+  FiPlus,
+  FiSettings,
+  FiMenu,
+  FiX,
+} from 'react-icons/fi';
+
 import type { NeedsReviewItem } from '@/app/features/needs-review/types';
 import type { Subscription } from '@/app/features/subscriptions/types';
 import { useNeedsReview } from '@/app/features/needs-review/hooks/useNeedsReview';
@@ -29,14 +36,16 @@ export function Dashboard({
   inboxAddress: string;
 }) {
   const shouldReduceMotion = useReducedMotion();
+
   const [showForm, setShowForm] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  // Lifted out of SubscriptionList so UpcomingStrip can open an editor too.
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Escape, focus trap, initial focus, focus restoration and scroll lock —
-  // the same behaviour the Modal gets, from the same hook.
-  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const closeMobileMenu = useCallback(
+    () => setMobileMenuOpen(false),
+    [],
+  );
+
   const drawerRef = useDialogBehavior<HTMLElement>(
     mobileMenuOpen,
     closeMobileMenu,
@@ -69,22 +78,27 @@ export function Dashboard({
     },
   };
 
+  const openAddSubscription = () => {
+    closeMobileMenu();
+    setShowForm(true);
+  };
+
   return (
     <motion.main
       variants={container}
       initial='hidden'
       animate='show'
-      className='mx-auto flex w-full max-w-5xl flex-col gap-3 sm:gap-6 p-2'
+      className='mx-auto flex w-full max-w-5xl flex-col gap-3 p-2 sm:gap-6'
     >
-      {/* Sticky Header */}
+      {/* HEADER */}
       <motion.header
         variants={item}
-        className='sticky top-0 z-30 flex w-full items-center justify-between px-3 py-2.5 backdrop-blur-xl rounded-xl'
+        className='sticky top-0 z-30 flex w-full items-center justify-between rounded-xl px-3 py-2.5 backdrop-blur-xl'
       >
         <BleedLogo width={100} height={32} fetchPriority='high' />
 
-        {/* Desktop Navigation (sm and up) */}
-        <div className='hidden sm:flex items-center rounded-full border border-sage/50 bg-surface/70 p-1.5 shadow-xs backdrop-blur-md'>
+        {/* DESKTOP NAVIGATION */}
+        <div className='hidden items-center rounded-full border border-sage/50 bg-surface/70 p-1.5 shadow-xs backdrop-blur-md sm:flex'>
           <Link
             href='/settings'
             className='group inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium text-ink/70 transition-all hover:bg-surface hover:text-ink hover:shadow-2xs active:scale-95'
@@ -100,7 +114,7 @@ export function Dashboard({
           <form action='/auth/signout' method='post' className='inline-flex'>
             <button
               type='submit'
-              className='group inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium text-ink/60 transition-all hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 active:scale-95'
+              className='group inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium text-ink/60 transition-all hover:bg-red-50 hover:text-red-600 active:scale-95 dark:hover:bg-red-950/40 dark:hover:text-red-400'
               title='Sign out'
             >
               <FiLogOut
@@ -111,7 +125,6 @@ export function Dashboard({
             </button>
           </form>
 
-          {/* Embedded CTA inside the capsule */}
           <button
             type='button'
             onClick={() => setShowForm(true)}
@@ -122,110 +135,162 @@ export function Dashboard({
           </button>
         </div>
 
-        {/* Mobile Hamburger Trigger (below sm) */}
-        <div className='flex sm:hidden items-center gap-2'>
-          <button
-            type='button'
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label='Open navigation menu'
-            aria-expanded={mobileMenuOpen}
-            className='inline-flex items-center justify-center rounded-full border border-sage/60 bg-surface p-2.5 text-ink/80 shadow-xs transition-all active:scale-95'
-          >
-            <FiMenu size={20} />
-          </button>
-        </div>
+        {/* MOBILE MENU TRIGGER */}
+        <button
+          type='button'
+          onClick={() => setMobileMenuOpen((value) => !value)}
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls='dashboard-mobile-navigation'
+          className='relative z-50 flex h-11 w-11 items-center justify-center rounded-full border border-sage/40 bg-surface text-ink shadow-sm transition hover:border-pine/50 hover:bg-pine/5 active:scale-95 sm:hidden'
+        >
+          <AnimatePresence mode='wait' initial={false}>
+            <motion.span
+              key={mobileMenuOpen ? 'close' : 'menu'}
+              initial={{ opacity: 0, rotate: -45, scale: 0.8 }}
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: 45, scale: 0.8 }}
+              transition={{ duration: 0.15 }}
+            >
+              {mobileMenuOpen ? <FiX size={19} /> : <FiMenu size={19} />}
+            </motion.span>
+          </AnimatePresence>
+        </button>
       </motion.header>
 
-      {/* Slide-In Side Drawer Menu (Mobile) */}
+      {/* MOBILE FLOATING NAVIGATION */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
-            {/* Darkened Backdrop Overlay */}
+            {/* BACKDROP */}
             <motion.div
+              key='dashboard-nav-backdrop'
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              onClick={() => setMobileMenuOpen(false)}
-              className='fixed inset-0 z-40 bg-black/40 backdrop-blur-xs sm:hidden'
+              onClick={closeMobileMenu}
+              className='fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] sm:hidden'
             />
 
-            {/* Sliding Panel from Right */}
+            {/* FLOATING MENU PANEL */}
             <motion.aside
+              key='dashboard-mobile-navigation'
               ref={drawerRef}
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              id='dashboard-mobile-navigation'
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -12, scale: 0.97 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -8, scale: 0.98 }
+              }
               transition={
                 shouldReduceMotion
                   ? { duration: 0 }
-                  : { type: 'spring', damping: 25, stiffness: 220 }
+                  : {
+                      duration: 0.22,
+                      ease: [0.22, 1, 0.36, 1],
+                    }
               }
-              // This drawer is as modal as the Modal is, and needs to say so.
-              // It previously had no role, no Escape handler, no scroll lock
-              // and no focus management at all.
               role='dialog'
               aria-modal='true'
-              aria-label='Navigation menu'
+              aria-label='Dashboard navigation menu'
               tabIndex={-1}
-              className='fixed top-0 right-0 bottom-0 z-50 flex w-4/5 max-w-xs flex-col justify-between border-l border-sage/60 bg-surface p-6 shadow-2xl outline-none sm:hidden'
+              className='fixed left-4 right-4 top-[4.75rem] z-50 ml-auto max-w-sm overflow-hidden rounded-3xl border border-sage/30 bg-surface p-3 shadow-2xl shadow-black/15 outline-none sm:hidden'
             >
-              {/* Drawer Header with Close Icon */}
-              <div className='space-y-6'>
-                <div className='flex items-center justify-between border-b border-sage/30 pb-4'>
-                  <BleedLogo width={80} height={26} />
-                  <button
-                    type='button'
-                    onClick={() => setMobileMenuOpen(false)}
-                    className='rounded-full p-2 text-ink/60 hover:bg-sage/15 hover:text-ink transition-colors'
-                    aria-label='Close menu'
-                  >
-                    <FiX size={20} />
-                  </button>
+              {/* MENU HEADING */}
+              <div className='flex items-center justify-between px-3 pb-3 pt-2'>
+                <div>
+                  <p className='font-mono text-[9px] uppercase tracking-[0.22em] text-ink/40'>
+                    YOUR WORKSPACE
+                  </p>
+                  <p className='mt-1 text-xs font-medium text-ink'>
+                    Manage your subscriptions
+                  </p>
                 </div>
 
-                {/* Navigation Items */}
-                <nav className='flex flex-col gap-2'>
-                  <button
-                    type='button'
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowForm(true);
-                    }}
-                    className='flex w-full items-center gap-3 rounded-2xl bg-pine px-4 py-3 font-mono text-xs font-semibold text-paper shadow-sm active:scale-98 transition-all'
-                  >
-                    <FiPlus size={18} />
-                    <span>Add Subscription</span>
-                  </button>
-
-                  <Link
-                    href='/settings'
-                    onClick={() => setMobileMenuOpen(false)}
-                    className='flex items-center gap-3 rounded-2xl border border-sage/40 bg-paper/50 px-4 py-3 font-mono text-xs font-medium text-ink/80 hover:bg-sage/15 transition-colors'
-                  >
-                    <FiSettings size={18} className='text-ink/60' />
-                    <span>Settings</span>
-                  </Link>
-                </nav>
+                <button
+                  type='button'
+                  onClick={closeMobileMenu}
+                  aria-label='Close menu'
+                  className='flex h-8 w-8 items-center justify-center rounded-full text-ink/50 transition hover:bg-pine/10 hover:text-ink'
+                >
+                  <FiX size={17} />
+                </button>
               </div>
 
-              {/* Bottom Sign Out Action */}
-              <div className='border-t border-sage/30 pt-4'>
-                <form action='/auth/signout' method='post' className='w-full'>
-                  <button
-                    type='submit'
-                    className='flex w-full items-center gap-3 rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 px-4 py-3 font-mono text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-100/50 dark:hover:bg-red-950/50 transition-colors'
-                  >
-                    <FiLogOut size={18} />
-                    <span>Sign out</span>
-                  </button>
-                </form>
-              </div>
+              {/* NAVIGATION ACTIONS */}
+              <nav className='space-y-1'>
+                <button
+                  type='button'
+                  onClick={openAddSubscription}
+                  className='group flex w-full items-center justify-between rounded-2xl bg-pine px-4 py-3.5 text-left text-xs font-semibold text-paper transition hover:bg-pine/90 active:scale-[0.99]'
+                >
+                  <span className='flex items-center gap-3'>
+                    <span className='flex h-8 w-8 items-center justify-center rounded-full bg-white/15'>
+                      <FiPlus size={17} />
+                    </span>
+                    <span>
+                      <span className='block'>Add subscription</span>
+                      <span className='mt-0.5 block text-[9px] font-normal text-paper/70'>
+                        Track a new recurring payment
+                      </span>
+                    </span>
+                  </span>
+
+                  <FiPlus className='opacity-70 transition-transform group-hover:rotate-90' />
+                </button>
+
+                <Link
+                  href='/settings'
+                  onClick={closeMobileMenu}
+                  className='group flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-medium text-ink/80 transition hover:bg-pine/5 hover:text-pine'
+                >
+                  <span className='flex items-center gap-3'>
+                    <span className='flex h-8 w-8 items-center justify-center rounded-full bg-pine/10 text-pine'>
+                      <FiSettings size={16} />
+                    </span>
+                    Settings
+                  </span>
+
+                  <span className='font-mono text-[9px] text-ink/30'>
+                    01
+                  </span>
+                </Link>
+              </nav>
+
+              {/* DIVIDER */}
+              <div className='my-3 border-t border-sage/25' />
+
+              {/* SIGN OUT */}
+              <form action='/auth/signout' method='post'>
+                <button
+                  type='submit'
+                  className='group flex w-full items-center justify-between rounded-2xl px-4 py-3 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30'
+                >
+                  <span className='flex items-center gap-3'>
+                    <span className='flex h-8 w-8 items-center justify-center rounded-full bg-red-500/10'>
+                      <FiLogOut size={16} />
+                    </span>
+                    Sign out
+                  </span>
+
+                  <span className='font-mono text-[9px] text-red-500/50'>
+                    EXIT
+                  </span>
+                </button>
+              </form>
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
+      {/* ADD SUBSCRIPTION MODAL */}
       <Modal
         open={showForm}
         onClose={() => setShowForm(false)}
@@ -234,21 +299,20 @@ export function Dashboard({
         <SubscriptionForm onDone={() => setShowForm(false)} />
       </Modal>
 
+      {/* NEEDS REVIEW */}
       <motion.div variants={item}>
         <NeedsReviewList items={needsReview} />
       </motion.div>
 
-      {/* Dashboard Layout */}
+      {/* DASHBOARD LAYOUT */}
       <div className='grid gap-10 md:grid-cols-[420px_minmax(0,1fr)]'>
-        {/* Left Sidebar */}
+        {/* LEFT SIDEBAR */}
         <motion.aside
           variants={item}
-          className='space-y-5 md:sticky md:top-24 md:self-start min-w-0'
+          className='min-w-0 space-y-5 md:sticky md:top-24 md:self-start'
         >
           <BleedTotal subscriptions={subscriptions} />
 
-          {/* Clicking a card opens that subscription's editor in the list —
-              the point of the strip is to act on something about to renew. */}
           <UpcomingStrip
             subscriptions={subscriptions}
             onSelect={(sub) => setEditingId(sub.id)}
@@ -256,14 +320,10 @@ export function Dashboard({
 
           <InboxAddress address={inboxAddress} />
 
-          {/* Push is the product's headline feature, and this prompt only ever
-              rendered inside EmptyState — so once a user had a single
-              subscription they never saw it again outside Settings. It returns
-              null once permission is granted, so it costs nothing here. */}
           <EnableNotifications />
         </motion.aside>
 
-        {/* Right Content */}
+        {/* RIGHT CONTENT */}
         <motion.section variants={item} className='min-w-0'>
           <SubscriptionList
             subscriptions={subscriptions}
@@ -275,3 +335,4 @@ export function Dashboard({
     </motion.main>
   );
 }
+
